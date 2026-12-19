@@ -12,7 +12,7 @@
     <properties>
         <maven.compiler.release>22</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <exec.mainClass>youtubestats.YOUTUBESTATS</exec.mainClass>
+        <exec.mainClass>youtubestats.YoutubeStats</exec.mainClass>
     </properties>
 
     <dependencies>

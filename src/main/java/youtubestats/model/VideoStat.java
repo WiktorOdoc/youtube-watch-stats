@@ -3,11 +3,12 @@ package youtubestats.model;
 /** One unique video and how many times it was watched in the range. */
 public class VideoStat
 {
+    // Field order is also the order of the fields in the JSON export.
     private final String title;
-    private final String url;
     private final String channel;
-    private final String channelUrl;
     private int views;
+    private final String url;
+    private final String channelUrl;
 
     public VideoStat(String title, String url, String channel, String channelUrl)
     {
@@ -22,24 +23,24 @@ public class VideoStat
         return title;
     }
 
-    public String getUrl()
-    {
-        return url;
-    }
-
     public String getChannel()
     {
         return channel;
     }
 
-    public String getChannelUrl()
-    {
-        return channelUrl;
-    }
-
     public int getViews()
     {
         return views;
+    }
+
+    public String getUrl()
+    {
+        return url;
+    }
+
+    public String getChannelUrl()
+    {
+        return channelUrl;
     }
 
     public void addView()
