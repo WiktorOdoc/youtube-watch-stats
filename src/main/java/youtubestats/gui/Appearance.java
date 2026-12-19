@@ -8,7 +8,7 @@ import javax.swing.plaf.FontUIResource;
 /** Look and feel of the app: the system look, with bigger fonts so e.g. CJK text is readable. */
 public final class Appearance
 {
-    private static final float FONT_SCALE = 1.2f;
+    private static final float FONT_SCALE = 1.3f;
 
     private Appearance()
     {

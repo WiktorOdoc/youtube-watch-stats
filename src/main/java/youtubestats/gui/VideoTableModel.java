@@ -7,10 +7,14 @@ import javax.swing.table.AbstractTableModel;
 
 import youtubestats.model.VideoStat;
 
-/** Shows a list of VideoStat in a JTable: video, channel, views, video url, channel url. */
-public class StatsTableModel extends AbstractTableModel
+/** Shows a list of VideoStat in a JTable: video, channel, views, video url. */
+public class VideoTableModel extends AbstractTableModel
 {
-    private static final String[] COLUMNS = {"Video", "Channel", "Views", "Video URL", "Channel URL"};
+    public static final int CHANNEL_COLUMN = 1;
+    public static final int VIDEO_URL_COLUMN = 3;
+    public static final int[] COLUMN_WIDTHS = {520, 240, 90, 360};
+
+    private static final String[] COLUMNS = {"Video", "Channel", "Views", "Video URL"};
 
     private List<VideoStat> stats = new ArrayList<>();
 
@@ -61,10 +65,8 @@ public class StatsTableModel extends AbstractTableModel
                 return v.getChannel();
             case 2:
                 return v.getViews();
-            case 3:
-                return v.getUrl();
             default:
-                return v.getChannelUrl();
+                return v.getUrl();
         }
     }
 }

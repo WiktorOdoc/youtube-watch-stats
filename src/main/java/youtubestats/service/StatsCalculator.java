@@ -74,7 +74,7 @@ public class StatsCalculator
             // Entries without a URL fall back to the title.
             String key = url.isEmpty() ? title : url;
 
-            stats.computeIfAbsent(key, k -> new VideoStat(title, url, channelName, channelUrl)).addView();
+            stats.computeIfAbsent(key, k -> new VideoStat(title, url, channelName, channelUrl, w.time())).addView();
         }
 
         List<VideoStat> sorted = new ArrayList<>(stats.values());

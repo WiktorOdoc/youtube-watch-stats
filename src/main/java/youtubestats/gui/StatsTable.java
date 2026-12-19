@@ -4,7 +4,9 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.function.Consumer;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.BiConsumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -13,26 +15,23 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableModel;
 
 /**
- * The statistics table: single cells can be selected and copied, rows have some padding,
- * and clicking a URL cell hands the URL to the given opener.
+ * A table for statistics: single cells can be selected and copied, rows have some padding,
+ * the columns are sortable and chosen columns can act as links.
  */
 public class StatsTable extends JTable
 {
-    private static final int[] COLUMN_WIDTHS = {520, 240, 90, 360, 360};
-    private static final int VIDEO_URL_COLUMN = 3;
-    private static final int CHANNEL_URL_COLUMN = 4;
-
     private static final String HEADER_BORDER = "originalHeaderBorder";
     private static final Border NO_BORDER = BorderFactory.createEmptyBorder();
 
-    private final Consumer<String> urlOpener;
+    /** model column -> what to do on a click (gets the model row and the text of the cell) */
+    private final Map<Integer, BiConsumer<Integer, String>> links = new HashMap<>();
 
-    public StatsTable(StatsTableModel model, Consumer<String> urlOpener)
+    public StatsTable(TableModel model, int[] columnWidths)
     {
         super(model);
-        this.urlOpener = urlOpener;
 
         setAutoCreateRowSorter(true);
         setFillsViewportHeight(true);
@@ -43,18 +42,34 @@ public class StatsTable extends JTable
         setGridColor(new java.awt.Color(225, 225, 225));
 
         setRowHeight(getFontMetrics(getFont()).getHeight() + 2 * PaddedCellRenderer.VERTICAL_PADDING + 4);
-        for (int i = 0; i < COLUMN_WIDTHS.length; i++)
+        for (int i = 0; i < columnWidths.length; i++)
         {
-            getColumnModel().getColumn(i).setPreferredWidth(COLUMN_WIDTHS[i]);
+            getColumnModel().getColumn(i).setPreferredWidth(columnWidths[i]);
         }
 
         setDefaultRenderer(String.class, new PaddedCellRenderer());
         setDefaultRenderer(Integer.class, new PaddedCellRenderer());
-        getColumnModel().getColumn(VIDEO_URL_COLUMN).setCellRenderer(new LinkCellRenderer());
-        getColumnModel().getColumn(CHANNEL_URL_COLUMN).setCellRenderer(new LinkCellRenderer());
 
         padHeader();
         addLinkSupport();
+    }
+
+    /** Shows a column as blue underlined links; clicking a (non empty) cell calls onClick with the model row and the cell text. */
+    public void addLinkColumn(int modelColumn, BiConsumer<Integer, String> onClick)
+    {
+        addClickableColumn(modelColumn, onClick, new LinkCellRenderer());
+    }
+
+    /** Like addLinkColumn, but the names are shown in bold in the normal text color. */
+    public void addNameLinkColumn(int modelColumn, BiConsumer<Integer, String> onClick)
+    {
+        addClickableColumn(modelColumn, onClick, new NameLinkCellRenderer());
+    }
+
+    private void addClickableColumn(int modelColumn, BiConsumer<Integer, String> onClick, TableCellRenderer renderer)
+    {
+        links.put(modelColumn, onClick);
+        getColumnModel().getColumn(convertColumnIndexToView(modelColumn)).setCellRenderer(renderer);
     }
 
     private void padHeader()
@@ -87,10 +102,16 @@ public class StatsTable extends JTable
             @Override
             public void mouseClicked(MouseEvent e)
             {
-                String url = linkAt(e);
-                if (SwingUtilities.isLeftMouseButton(e) && url != null)
+                if (!SwingUtilities.isLeftMouseButton(e))
                 {
-                    urlOpener.accept(url);
+                    return;
+                }
+                int row = rowAtPoint(e.getPoint());
+                int column = columnAtPoint(e.getPoint());
+                String text = linkTextAt(row, column);
+                if (text != null)
+                {
+                    links.get(convertColumnIndexToModel(column)).accept(convertRowIndexToModel(row), text);
                 }
             }
         });
@@ -100,29 +121,21 @@ public class StatsTable extends JTable
             @Override
             public void mouseMoved(MouseEvent e)
             {
-                setCursor(linkAt(e) != null ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
+                String text = linkTextAt(rowAtPoint(e.getPoint()), columnAtPoint(e.getPoint()));
+                setCursor(text != null ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
             }
         });
     }
 
-    /** The URL in the cell under the mouse, or null if that cell is not a (non empty) URL cell. */
-    private String linkAt(MouseEvent e)
+    /** The text of a (view) cell if it is a non empty cell of a link column, otherwise null. */
+    private String linkTextAt(int row, int column)
     {
-        int row = rowAtPoint(e.getPoint());
-        int column = columnAtPoint(e.getPoint());
-        if (row < 0 || column < 0)
+        if (row < 0 || column < 0 || !links.containsKey(convertColumnIndexToModel(column)))
         {
             return null;
         }
-
-        int modelColumn = convertColumnIndexToModel(column);
-        if (modelColumn != VIDEO_URL_COLUMN && modelColumn != CHANNEL_URL_COLUMN)
-        {
-            return null;
-        }
-
         Object value = getValueAt(row, column);
-        String url = value == null ? "" : value.toString();
-        return url.startsWith("http://") || url.startsWith("https://") ? url : null;
+        String text = value == null ? "" : value.toString();
+        return text.isEmpty() ? null : text;
     }
 }

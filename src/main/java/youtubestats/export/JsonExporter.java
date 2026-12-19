@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import youtubestats.model.ChannelStat;
 import youtubestats.model.VideoStat;
 
 public class JsonExporter implements StatsExporter
@@ -27,12 +28,24 @@ public class JsonExporter implements StatsExporter
     }
 
     @Override
-    public void export(List<VideoStat> stats, Path target) throws IOException
+    public void exportVideos(List<VideoStat> stats, Path target) throws IOException
+    {
+        write(stats, target);
+    }
+
+    /** Each channel contains its videos. */
+    @Override
+    public void exportChannels(List<ChannelStat> stats, Path target) throws IOException
+    {
+        write(stats, target);
+    }
+
+    private static void write(Object data, Path target) throws IOException
     {
         Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
         try (Writer json = Files.newBufferedWriter(target, StandardCharsets.UTF_8))
         {
-            gson.toJson(stats, json);
+            gson.toJson(data, json);
         }
     }
 }

@@ -14,7 +14,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.BorderFactory;
@@ -25,7 +27,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -33,9 +35,11 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import youtubestats.export.CsvExporter;
 import youtubestats.export.JsonExporter;
 import youtubestats.export.StatsExporter;
+import youtubestats.model.ChannelStat;
 import youtubestats.model.HistoryEntry;
 import youtubestats.model.VideoStat;
 import youtubestats.service.AppLocation;
+import youtubestats.service.ChannelCalculator;
 import youtubestats.service.HistoryReader;
 import youtubestats.service.StatsCalculator;
 
@@ -46,10 +50,13 @@ public class MainWindow extends JFrame
     private static final LocalDate DEFAULT_START = LocalDate.parse("2026-01-01");
     private static final LocalDate DEFAULT_END = LocalDate.parse("2026-12-31");
 
+    private static final LocalDate WHOLE_HISTORY_START = LocalDate.parse("2005-01-01");
+
     private static final Color ERROR_COLOR = new Color(190, 0, 0);
 
     private final HistoryReader reader = new HistoryReader();
     private final StatsCalculator calculator = new StatsCalculator();
+    private final ChannelCalculator channelCalculator = new ChannelCalculator();
     private final List<StatsExporter> exporters = List.of(new CsvExporter(), new JsonExporter());
 
     private final JTextField fileField = new JTextField(AppLocation.defaultHistoryFile().toString(), 40);
@@ -59,8 +66,12 @@ public class MainWindow extends JFrame
     private final JButton showButton = new JButton("Show");
     private final JButton exportButton = new JButton("Export...");
     private final JLabel statusLabel = new JLabel(" ");
-    private final StatsTableModel tableModel = new StatsTableModel();
-    private final JTable table = new StatsTable(tableModel, this::openUrl);
+    private final VideoTableModel videoModel = new VideoTableModel();
+    private final StatsTable videoTable = new StatsTable(videoModel, VideoTableModel.COLUMN_WIDTHS);
+    private final ChannelsPanel channelsPanel = new ChannelsPanel(this::openChannel, this::openUrl);
+    private final JTabbedPane tabs = new JTabbedPane();
+    private boolean loading;
+    private Map<String, ChannelStat> channelsByKey = Map.of();
 
     public MainWindow()
     {
@@ -68,7 +79,7 @@ public class MainWindow extends JFrame
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
         add(buildInputPanel(), BorderLayout.NORTH);
-        add(buildTable(), BorderLayout.CENTER);
+        add(buildTabs(), BorderLayout.CENTER);
         add(buildBottomPanel(), BorderLayout.SOUTH);
 
         startField.setDate(DEFAULT_START);
@@ -77,7 +88,7 @@ public class MainWindow extends JFrame
         endField.addChangeListener(this::refreshDateNotice);
         refreshDateNotice();
 
-        exportButton.setEnabled(false);
+        refreshExportButton();
 
         setSize(1500, 800);
         setLocationRelativeTo(null);
@@ -92,6 +103,9 @@ public class MainWindow extends JFrame
 
         JButton currentYearButton = new JButton("Current year");
         currentYearButton.addActionListener(e -> setCurrentYear());
+
+        JButton wholeHistoryButton = new JButton("Whole history");
+        wholeHistoryButton.addActionListener(e -> setWholeHistory());
 
         showButton.addActionListener(e -> showStats());
 
@@ -131,6 +145,8 @@ public class MainWindow extends JFrame
         c.gridx = 4;
         panel.add(currentYearButton, c);
         c.gridx = 5;
+        panel.add(wholeHistoryButton, c);
+        c.gridx = 6;
         panel.add(showButton, c);
 
         // Row 2: date notice
@@ -142,11 +158,19 @@ public class MainWindow extends JFrame
         return panel;
     }
 
-    private JScrollPane buildTable()
+    private JTabbedPane buildTabs()
     {
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-        return scroll;
+        videoTable.addLinkColumn(VideoTableModel.VIDEO_URL_COLUMN, (row, url) -> openUrl(url));
+        videoTable.addNameLinkColumn(VideoTableModel.CHANNEL_COLUMN,
+                (row, name) -> openChannel(channelsByKey.get(ChannelCalculator.channelKey(videoModel.getStat(row)))));
+
+        JScrollPane videoScroll = new JScrollPane(videoTable);
+        videoScroll.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+
+        tabs.addTab("Videos", videoScroll);
+        tabs.addTab("Channels", channelsPanel);
+        tabs.addChangeListener(e -> refreshExportButton());
+        return tabs;
     }
 
     private JPanel buildBottomPanel()
@@ -170,6 +194,13 @@ public class MainWindow extends JFrame
         int year = LocalDate.now().getYear();
         startField.setDate(LocalDate.of(year, 1, 1));
         endField.setDate(LocalDate.of(year, 12, 31));
+    }
+
+    /** From before YouTube's first video up to today. */
+    private void setWholeHistory()
+    {
+        startField.setDate(WHOLE_HISTORY_START);
+        endField.setDate(LocalDate.now());
     }
 
     /** Shows a notice under the date fields if the dates are wrong, and disables Show until they are fine. */
@@ -218,8 +249,9 @@ public class MainWindow extends JFrame
         LocalDate start = startField.getDate().get();
         LocalDate end = endField.getDate().get();
 
+        loading = true;
         showButton.setEnabled(false);
-        exportButton.setEnabled(false);
+        refreshExportButton();
         setStatus("Loading...", false);
         new LoadTask(file, start, end).execute();
     }
@@ -233,7 +265,8 @@ public class MainWindow extends JFrame
         {
             chooser.addChoosableFileFilter(new FileNameExtensionFilter(exporter.getDescription(), exporter.getExtension()));
         }
-        chooser.setSelectedFile(Paths.get("youtube_stats").toFile());
+        boolean channelsTab = isChannelsTabSelected();
+        chooser.setSelectedFile(Paths.get(channelsTab ? "youtube_channel_stats" : "youtube_stats").toFile());
 
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION)
         {
@@ -259,8 +292,18 @@ public class MainWindow extends JFrame
 
         try
         {
-            exporter.export(visibleStats(), target);
-            setStatus("Exported " + table.getRowCount() + " videos to " + target, false);
+            if (channelsTab)
+            {
+                List<ChannelStat> channels = channelsPanel.getVisibleChannels();
+                exporter.exportChannels(channels, target);
+                setStatus("Exported " + channels.size() + " channels to " + target, false);
+            }
+            else
+            {
+                List<VideoStat> videos = visibleVideos();
+                exporter.exportVideos(videos, target);
+                setStatus("Exported " + videos.size() + " videos to " + target, false);
+            }
         }
         catch (IOException e)
         {
@@ -282,13 +325,25 @@ public class MainWindow extends JFrame
         return null;
     }
 
+    private boolean isChannelsTabSelected()
+    {
+        return tabs.getSelectedComponent() == channelsPanel;
+    }
+
+    /** Export is possible when the tab that is shown has something in it. */
+    private void refreshExportButton()
+    {
+        int rows = isChannelsTabSelected() ? channelsPanel.getChannelCount() : videoTable.getRowCount();
+        exportButton.setEnabled(!loading && rows > 0);
+    }
+
     /** The videos in the order they are currently sorted in the table. */
-    private List<VideoStat> visibleStats()
+    private List<VideoStat> visibleVideos()
     {
         List<VideoStat> stats = new ArrayList<>();
-        for (int row = 0; row < table.getRowCount(); row++)
+        for (int row = 0; row < videoTable.getRowCount(); row++)
         {
-            stats.add(tableModel.getStat(table.convertRowIndexToModel(row)));
+            stats.add(videoModel.getStat(videoTable.convertRowIndexToModel(row)));
         }
         return stats;
     }
@@ -308,6 +363,34 @@ public class MainWindow extends JFrame
             // invalid path typed in the field: use the default directory
         }
         return null;
+    }
+
+    /** Opens the window with the videos of a channel (it doesn't block the main window). */
+    private void openChannel(ChannelStat channel)
+    {
+        if (channel != null)
+        {
+            new ChannelDialog(this, channel, this::openUrl).setVisible(true);
+        }
+    }
+
+    /** Finds the channel of each video, to open it from a row of the videos tab. */
+    private static Map<String, ChannelStat> channelsByKey(List<VideoStat> videos, List<ChannelStat> channels)
+    {
+        Map<VideoStat, ChannelStat> byVideo = new java.util.IdentityHashMap<>();
+        for (ChannelStat channel : channels)
+        {
+            for (VideoStat v : channel.getVideos())
+            {
+                byVideo.put(v, channel);
+            }
+        }
+        Map<String, ChannelStat> byKey = new HashMap<>();
+        for (VideoStat v : videos)
+        {
+            byKey.put(ChannelCalculator.channelKey(v), byVideo.get(v));
+        }
+        return byKey;
     }
 
     private void openUrl(String url)
@@ -352,25 +435,32 @@ public class MainWindow extends JFrame
         @Override
         protected void done()
         {
+            loading = false;
             refreshDateNotice();
             try
             {
                 List<VideoStat> stats = get();
-                tableModel.setStats(stats);
-                exportButton.setEnabled(!stats.isEmpty());
+                List<ChannelStat> channels = channelCalculator.calculate(stats);
+                videoModel.setStats(stats);
+                channelsPanel.setChannels(channels);
+                channelsByKey = channelsByKey(stats, channels);
 
                 int views = stats.stream().mapToInt(VideoStat::getViews).sum();
-                setStatus(stats.size() + " videos, " + views + " views from " + start + " to " + end, false);
+                setStatus(stats.size() + " videos by " + channels.size() + " channels, " + views
+                        + " views from " + start + " to " + end, false);
             }
             catch (ExecutionException e)
             {
-                tableModel.setStats(List.of());
+                videoModel.setStats(List.of());
+                channelsPanel.setChannels(List.of());
+                channelsByKey = Map.of();
                 setStatus("Could not read the file: " + e.getCause().getMessage(), true);
             }
             catch (InterruptedException e)
             {
                 Thread.currentThread().interrupt();
             }
+            refreshExportButton();
         }
     }
 }

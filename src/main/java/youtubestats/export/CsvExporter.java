@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import youtubestats.model.ChannelStat;
 import youtubestats.model.VideoStat;
 
 public class CsvExporter implements StatsExporter
@@ -24,7 +25,7 @@ public class CsvExporter implements StatsExporter
     }
 
     @Override
-    public void export(List<VideoStat> stats, Path target) throws IOException
+    public void exportVideos(List<VideoStat> stats, Path target) throws IOException
     {
         try (BufferedWriter csv = Files.newBufferedWriter(target, StandardCharsets.UTF_8))
         {
@@ -34,6 +35,23 @@ public class CsvExporter implements StatsExporter
             {
                 csv.write(quote(v.getTitle()) + "," + quote(v.getChannel()) + "," + v.getViews() + ","
                         + quote(v.getUrl()) + "," + quote(v.getChannelUrl()));
+                csv.newLine();
+            }
+        }
+    }
+
+    @Override
+    public void exportChannels(List<ChannelStat> stats, Path target) throws IOException
+    {
+        try (BufferedWriter csv = Files.newBufferedWriter(target, StandardCharsets.UTF_8))
+        {
+            csv.write("Channel,Views,Videos,MostViewedVideo,MostViewedVideoViews,ChannelUrl");
+            csv.newLine();
+            for (ChannelStat c : stats)
+            {
+                csv.write(quote(c.getName()) + "," + c.getViews() + "," + c.getVideoCount() + ","
+                        + quote(c.getMostViewedVideo().getTitle()) + "," + c.getMostViewedVideo().getViews() + ","
+                        + quote(c.getUrl()));
                 csv.newLine();
             }
         }
