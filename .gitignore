@@ -10,5 +10,7 @@ nbproject/
 # Local data / output
 temp/
 .temp/
-youtube_stats.csv
+youtube_stats.*
 dist/
+watch-history.json
+/*.jar

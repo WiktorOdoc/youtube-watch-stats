@@ -4,13 +4,17 @@ package youtubestats.model;
 public class VideoStat
 {
     private final String title;
+    private final String url;
     private final String channel;
+    private final String channelUrl;
     private int views;
 
-    public VideoStat(String title, String channel)
+    public VideoStat(String title, String url, String channel, String channelUrl)
     {
         this.title = title;
+        this.url = url;
         this.channel = channel;
+        this.channelUrl = channelUrl;
     }
 
     public String getTitle()
@@ -18,9 +22,19 @@ public class VideoStat
         return title;
     }
 
+    public String getUrl()
+    {
+        return url;
+    }
+
     public String getChannel()
     {
         return channel;
+    }
+
+    public String getChannelUrl()
+    {
+        return channelUrl;
     }
 
     public int getViews()
