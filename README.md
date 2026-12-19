@@ -10,6 +10,8 @@ Community posts, ad impressions and deleted videos that show up in the history a
 
 How to export your youtube history? See [docs/EXPORT.md](docs/EXPORT.md).
 
+Not: if your export is in another language than English, you might have to replace all (using `CTRL+H`) instances of "{Watched in your language}: {Video title}" in your language to "Watched {Video title}"
+
 ## Requirements
 
 - Java 22 or newer
