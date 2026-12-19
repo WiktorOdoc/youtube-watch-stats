@@ -1,0 +1,14 @@
+# Maven
+target/
+
+# IDE files
+.idea/
+*.iml
+nbproject/
+.vscode/
+
+# Local data / output
+temp/
+.temp/
+youtube_stats.csv
+dist/
