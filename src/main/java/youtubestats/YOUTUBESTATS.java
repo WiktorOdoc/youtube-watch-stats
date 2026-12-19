@@ -1,99 +1,97 @@
-package main.java.youtubestats;
+package youtubestats;
+
+import com.google.gson.Gson;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import youtubestats.model.*;
 
 /**
+ * Counts views per video from a YouTube Takeout watch-history.json.
  *
  * @author Użytkownik
  */
-public class YOUTUBESTATS {
+public class YOUTUBESTATS
+{
 
-    public static void main(String[] args) throws IOException {
+    // Inclusive date range, interpreted in the system's time zone.
+    private static final LocalDate START_DATE = LocalDate.parse("2026-01-01");
+    private static final LocalDate END_DATE = LocalDate.parse("2026-12-31");
 
-        int howManyViewsToConsider = 11000; // 14200 for 2024, 11000 for 2025 - to be replaced for precise date interval
+    private static final Path INPUT = Paths.get(
+            ".temp", "Takeout", "YouTube and YouTube Music", "history", "watch-history.json");
+            
+    private static final Path OUTPUT = Paths.get("youtube_stats.csv");
 
-        // --- Read JSON as UTF-8 ---
-        String json = new String(
-                Files.readAllBytes(Paths.get(
-                        ".temp\\Takeout\\YouTube and YouTube Music\\history\\watch-history.json")),
-                StandardCharsets.UTF_8
-        );
-
-        // Replace some broken characters
-        json = json.replace("\\\"", "");
-        json = json.replace("\\u0027", "'");
-        json = json.replace("\\u0026", "&");
-
-        String[] jar = json.split("\"");
-
-        String[] allvids = new String[jar.length / 8];
-        int vidCount = 0;
-
-        for (int i = 0; i < jar.length - 2; i++) {
-            if (jar[i].equals("title")) {
-                allvids[vidCount++] = jar[i + 2].replaceFirst("Watched ", "");
-            }
+    public static void main(String[] args) throws IOException
+    {
+        List<HistoryEntry> history;
+        try (Reader reader = Files.newBufferedReader(INPUT, StandardCharsets.UTF_8))
+        {
+            history = List.of(new Gson().fromJson(reader, HistoryEntry[].class));
         }
 
-        String[] uniqVids = new String[vidCount];
-        int[] viewCount = new int[vidCount];
+        ZoneId zone = ZoneId.systemDefault();
+        Map<String, VideoStat> stats = new HashMap<>();
 
-        int uniqCount = 0;
-        int j;
+        for (HistoryEntry e : history)
+        {
+            // Skip community posts ("Viewed ...") and ad impressions.
+            if (e.getTitle() == null || !e.getTitle().startsWith("Watched ") || e.getTime() == null
+                    || e.getDetails() != null)
+            {
+                continue;
+            }
 
-        for (int i = 0; i < vidCount && i < howManyViewsToConsider; i++) {
-            j = 0;
-            while (j < uniqCount && !allvids[i].equals(uniqVids[j])) {
-                j++;
+            LocalDate date = Instant.parse(e.getTime()).atZone(zone).toLocalDate();
+            if (date.isBefore(START_DATE) || date.isAfter(END_DATE))
+            {
+                continue;
             }
-            if (j == uniqCount) {
-                uniqVids[j] = allvids[i];
-                uniqCount++;
-            }
-            viewCount[j]++;
+
+            String title = e.getTitle().substring("Watched ".length());
+            String channel = (e.getSubtitles() == null || e.getSubtitles().isEmpty())
+                    ? "" : e.getSubtitles().get(0).getName();
+            // Key on the video URL when there is one, so same-titled videos stay separate.
+            String key = e.getTitleUrl() != null ? e.getTitleUrl() : title;
+
+            stats.computeIfAbsent(key, k -> new VideoStat(title, channel)).addView();
         }
 
-        // --- Sort by view count (descending) ---
-        int maxi, temp;
-        String tempS;
+        List<VideoStat> sorted = new ArrayList<>(stats.values());
+        sorted.sort(Comparator.comparingInt(VideoStat::getViews).reversed());
 
-        for (int i = 0; i < uniqCount - 1; i++) {
-            maxi = i;
-            for (int k = i + 1; k < uniqCount; k++) {
-                if (viewCount[k] > viewCount[maxi]) {
-                    maxi = k;
-                }
-            }
-
-            tempS = uniqVids[i];
-            temp = viewCount[i];
-            uniqVids[i] = uniqVids[maxi];
-            viewCount[i] = viewCount[maxi];
-            uniqVids[maxi] = tempS;
-            viewCount[maxi] = temp;
-        }
-
-        // --- Write UTF-8 CSV ---
-        BufferedWriter csv = Files.newBufferedWriter(
-                Paths.get("youtube_stats.csv"),
-                StandardCharsets.UTF_8
-        );
-
-        csv.write("Title,Views");
-        csv.newLine();
-
-        for (int i = 0; i < uniqCount; i++) {
-            String title = uniqVids[i].replace("\"", "\"\"");
-            csv.write("\"" + title + "\"," + viewCount[i]);
+        try (BufferedWriter csv = Files.newBufferedWriter(OUTPUT, StandardCharsets.UTF_8))
+        {
+            csv.write("Title,Channel,Views");
             csv.newLine();
+            for (VideoStat v : sorted)
+            {
+                csv.write(quote(v.getTitle()) + "," + quote(v.getChannel()) + "," + v.getViews());
+                csv.newLine();
+            }
         }
 
-        csv.close();
+        System.out.println("Exported " + OUTPUT + " (UTF-8), " + sorted.size()
+                + " videos from " + START_DATE + " to " + END_DATE);
+    }
 
-        System.out.println("Exported youtube_stats.csv (UTF-8)");
+    private static String quote(String s)
+    {
+        return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 }
