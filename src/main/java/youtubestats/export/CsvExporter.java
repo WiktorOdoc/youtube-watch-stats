@@ -45,13 +45,12 @@ public class CsvExporter implements StatsExporter
     {
         try (BufferedWriter csv = Files.newBufferedWriter(target, StandardCharsets.UTF_8))
         {
-            csv.write("Channel,Views,Videos,MostViewedVideo,MostViewedVideoViews,ChannelUrl");
+            csv.write("Channel,Views,Videos,MostViewedVideo,ChannelUrl");
             csv.newLine();
             for (ChannelStat c : stats)
             {
                 csv.write(quote(c.getName()) + "," + c.getViews() + "," + c.getVideoCount() + ","
-                        + quote(c.getMostViewedVideo().getTitle()) + "," + c.getMostViewedVideo().getViews() + ","
-                        + quote(c.getUrl()));
+                        + quote(c.getMostViewedVideo().getTitle()) + "," + quote(c.getUrl()));
                 csv.newLine();
             }
         }

@@ -1,7 +1,6 @@
 package youtubestats.gui;
 
 import java.awt.BorderLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.time.DayOfWeek;
@@ -99,11 +98,12 @@ public class CalendarPopup extends JPopupMenu
             button.setFocusable(false);
             if (date.equals(selected))
             {
-                button.setFont(button.getFont().deriveFont(Font.BOLD));
+                button.setBackground(Appearance.ACCENT);
+                button.setForeground(java.awt.Color.WHITE);
             }
-            if (date.equals(today))
+            else if (date.equals(today))
             {
-                button.setBorder(BorderFactory.createLineBorder(java.awt.Color.GRAY));
+                button.setForeground(Appearance.ACCENT);
             }
             button.addActionListener(e ->
             {

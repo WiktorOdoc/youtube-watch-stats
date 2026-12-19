@@ -79,6 +79,7 @@ public class MainWindow extends JFrame
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
         add(buildInputPanel(), BorderLayout.NORTH);
+        getRootPane().setDefaultButton(showButton);
         add(buildTabs(), BorderLayout.CENTER);
         add(buildBottomPanel(), BorderLayout.SOUTH);
 
@@ -407,7 +408,7 @@ public class MainWindow extends JFrame
 
     private void setStatus(String text, boolean error)
     {
-        statusLabel.setForeground(error ? ERROR_COLOR : Color.DARK_GRAY);
+        statusLabel.setForeground(error ? ERROR_COLOR : Color.BLACK);
         statusLabel.setText(text.isEmpty() ? " " : text);
     }
 

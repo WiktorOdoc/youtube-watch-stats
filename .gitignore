@@ -11,6 +11,7 @@ nbproject/
 temp/
 .temp/
 youtube_stats.*
+youtube_channel_stats.*
 dist/
 watch-history.json
 /*.jar

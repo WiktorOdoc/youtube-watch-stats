@@ -1,7 +1,6 @@
 package youtubestats.gui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -17,12 +16,9 @@ import javax.swing.event.DocumentListener;
 /** A date text field (yyyy-MM-dd) with a button that opens a calendar to fill it in. */
 public class DatePickerField extends JPanel
 {
-    private static final Color INVALID_BACKGROUND = new Color(255, 215, 215);
-
     private final JTextField textField = new JTextField(9);
     private final JButton pickButton = new JButton("...");
     private final CalendarPopup popup = new CalendarPopup(this::setDate);
-    private final Color validBackground = textField.getBackground();
     private final List<Runnable> listeners = new ArrayList<>();
 
     public DatePickerField()
@@ -85,7 +81,8 @@ public class DatePickerField extends JPanel
 
     private void changed()
     {
-        textField.setBackground(getDate().isPresent() ? validBackground : INVALID_BACKGROUND);
+        // FlatLaf draws a red outline around the field for "error".
+        textField.putClientProperty("JComponent.outline", getDate().isPresent() ? null : "error");
         for (Runnable listener : listeners)
         {
             listener.run();

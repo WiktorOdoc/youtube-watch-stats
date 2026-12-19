@@ -10,7 +10,9 @@ import java.util.function.BiConsumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.table.JTableHeader;
@@ -38,8 +40,8 @@ public class StatsTable extends JTable
 
         // Select one cell at a time (Ctrl+C copies its text) instead of a whole row.
         setCellSelectionEnabled(true);
-        setShowGrid(true);
-        setGridColor(new java.awt.Color(225, 225, 225));
+        setShowHorizontalLines(true);
+        setShowVerticalLines(false);
 
         setRowHeight(getFontMetrics(getFont()).getHeight() + 2 * PaddedCellRenderer.VERTICAL_PADDING + 4);
         for (int i = 0; i < columnWidths.length; i++)
@@ -90,6 +92,13 @@ public class StatsTable extends JTable
                 jc.setBorder(BorderFactory.createCompoundBorder(base, BorderFactory.createEmptyBorder(
                         PaddedCellRenderer.VERTICAL_PADDING, PaddedCellRenderer.HORIZONTAL_PADDING,
                         PaddedCellRenderer.VERTICAL_PADDING, PaddedCellRenderer.HORIZONTAL_PADDING)));
+            }
+            // Headers line up with their cells: numbers on the right, text on the left.
+            if (c instanceof JLabel label)
+            {
+                boolean numeric = Number.class.isAssignableFrom(table.getModel().getColumnClass(
+                        table.convertColumnIndexToModel(column)));
+                label.setHorizontalAlignment(numeric ? SwingConstants.RIGHT : SwingConstants.LEFT);
             }
             return c;
         });
