@@ -2,11 +2,13 @@ package youtubestats.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Desktop;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -58,7 +60,7 @@ public class MainWindow extends JFrame
     private final JButton exportButton = new JButton("Export...");
     private final JLabel statusLabel = new JLabel(" ");
     private final StatsTableModel tableModel = new StatsTableModel();
-    private final JTable table = new JTable(tableModel);
+    private final JTable table = new StatsTable(tableModel, this::openUrl);
 
     public MainWindow()
     {
@@ -77,7 +79,7 @@ public class MainWindow extends JFrame
 
         exportButton.setEnabled(false);
 
-        setSize(1100, 600);
+        setSize(1500, 800);
         setLocationRelativeTo(null);
     }
 
@@ -142,14 +144,6 @@ public class MainWindow extends JFrame
 
     private JScrollPane buildTable()
     {
-        table.setAutoCreateRowSorter(true);
-        table.setFillsViewportHeight(true);
-        table.getColumnModel().getColumn(0).setPreferredWidth(380);
-        table.getColumnModel().getColumn(1).setPreferredWidth(180);
-        table.getColumnModel().getColumn(2).setPreferredWidth(60);
-        table.getColumnModel().getColumn(3).setPreferredWidth(260);
-        table.getColumnModel().getColumn(4).setPreferredWidth(260);
-
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
         return scroll;
@@ -314,6 +308,18 @@ public class MainWindow extends JFrame
             // invalid path typed in the field: use the default directory
         }
         return null;
+    }
+
+    private void openUrl(String url)
+    {
+        try
+        {
+            Desktop.getDesktop().browse(URI.create(url));
+        }
+        catch (IOException | RuntimeException e)
+        {
+            setStatus("Could not open " + url + ": " + e.getMessage(), true);
+        }
     }
 
     private void setStatus(String text, boolean error)

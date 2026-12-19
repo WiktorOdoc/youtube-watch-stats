@@ -1,8 +1,8 @@
 package youtubestats;
 
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 
+import youtubestats.gui.Appearance;
 import youtubestats.gui.MainWindow;
 
 /**
@@ -16,14 +16,7 @@ public class YoutubeStats
     {
         SwingUtilities.invokeLater(() ->
         {
-            try
-            {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            }
-            catch (Exception e)
-            {
-                // keep the default look and feel
-            }
+            Appearance.apply();
             new MainWindow().setVisible(true);
         });
     }

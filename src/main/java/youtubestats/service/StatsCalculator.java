@@ -31,29 +31,38 @@ public class StatsCalculator
     }
 
     /**
+     * Counts every video watched in the range. Community posts, ads and deleted videos
+     * (which the history only knows by their URL) are skipped.
+     *
      * @param start first day to count (inclusive)
      * @param end last day to count (inclusive)
      * @return the videos watched in the range, most viewed first
      */
     public List<VideoStat> calculate(List<HistoryEntry> history, LocalDate start, LocalDate end)
     {
-        Map<String, VideoStat> stats = new HashMap<>();
-
+        List<Watch> watches = new ArrayList<>();
         for (HistoryEntry e : history)
         {
-            // Skip community posts ("Viewed ...") and ad impressions.
-            if (e.getTitle() == null || !e.getTitle().startsWith(WATCHED_PREFIX) || e.getTime() == null
-                    || e.getDetails() != null)
+            if (isVideoView(e))
             {
-                continue;
+                watches.add(new Watch(e, Instant.parse(e.getTime())));
             }
+        }
 
-            LocalDate date = Instant.parse(e.getTime()).atZone(zone).toLocalDate();
+        // Newest first, so the first entry seen for a video holds its latest title and channel name.
+        // (The sort is stable, so entries with the same time keep their order from the file.)
+        watches.sort(Comparator.comparing(Watch::time).reversed());
+
+        Map<String, VideoStat> stats = new HashMap<>();
+        for (Watch w : watches)
+        {
+            LocalDate date = w.time().atZone(zone).toLocalDate();
             if (date.isBefore(start) || date.isAfter(end))
             {
                 continue;
             }
 
+            HistoryEntry e = w.entry();
             String title = e.getTitle().substring(WATCHED_PREFIX.length());
             Subtitle channel = (e.getSubtitles() == null || e.getSubtitles().isEmpty())
                     ? null : e.getSubtitles().get(0);
@@ -62,7 +71,6 @@ public class StatsCalculator
             String url = e.getTitleUrl() != null ? e.getTitleUrl() : "";
 
             // Group by video URL, so a renamed video / channel is still counted as one.
-            // The history is newest-first, so the first entry seen holds the latest names.
             // Entries without a URL fall back to the title.
             String key = url.isEmpty() ? title : url;
 
@@ -72,5 +80,25 @@ public class StatsCalculator
         List<VideoStat> sorted = new ArrayList<>(stats.values());
         sorted.sort(Comparator.comparingInt(VideoStat::getViews).reversed());
         return sorted;
+    }
+
+    /** A watched video: not a community post ("Viewed ..."), not an ad, and not a deleted video. */
+    private static boolean isVideoView(HistoryEntry e)
+    {
+        if (e.getTitle() == null || !e.getTitle().startsWith(WATCHED_PREFIX) || e.getTime() == null
+                || e.getDetails() != null)
+        {
+            return false;
+        }
+
+        // For deleted / unavailable videos the history has no title, so the URL is used as the title.
+        String title = e.getTitle().substring(WATCHED_PREFIX.length());
+        boolean titleIsUrl = title.equals(e.getTitleUrl())
+                || title.startsWith("https://") || title.startsWith("http://");
+        return !titleIsUrl;
+    }
+
+    private record Watch(HistoryEntry entry, Instant time)
+    {
     }
 }
